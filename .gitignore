@@ -20,3 +20,6 @@ Thumbs.db
 
 # Project specific
 conversations.json
+
+# Podcast audio (large; will live in GCP)
+**/podcasts/*.wav
