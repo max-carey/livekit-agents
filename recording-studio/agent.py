@@ -23,6 +23,7 @@ from dotenv import load_dotenv
 from livekit.agents import JobContext, WorkerOptions, cli, ModelSettings, inference
 from livekit.agents.llm import function_tool
 from livekit.agents.voice import Agent, AgentSession, RunContext
+from livekit.agents.utils.audio import audio_frames_from_file
 from livekit.plugins import silero
 from livekit import rtc
 
@@ -66,6 +67,28 @@ AVAILABLE_VOICES = [
     # Add more if needed
 ]
 
+PODCAST_PATH = Path(__file__).parent / "podcasts" / "building_the_future.wav"
+
+PODCAST_TEXT = """Building the Future – Behind the Scenes
+
+Welcome to Building the Future, where we pull back the curtain on the projects shaping our built environment. I'm your host, and today we're taking an exclusive look at our latest venture.
+
+We're sitting down to talk about the backbone of this development—the project that is currently moving from planning to reality. Whether you're interested in construction logistics, sustainable design, or the sheer coordination required to pull off a project of this scale, you're in the right place.
+
+Now, at the heart of any successful build is a solid administrative foundation. We're looking at a rigorous set of project requirements, from coordinating supervisory personnel to managing detailed progress schedules and meeting agendas. It's not just about putting up walls; it's about the precision of the process.
+
+One of the most exciting aspects of this build is our commitment to performance. We are strictly adhering to LEED green building rating system standards. This means everything from our site selection and sediment control to how we manage stormwater and interior air quality is being held to a high environmental bar. We're building not just for today, but for a sustainable tomorrow.
+
+And for those curious about the technical side—the how of the construction—we're setting industry-leading standards. We're utilizing mock-ups as our primary comparison for quality workmanship, and we're working closely with manufacturers to ensure every component, from equipment start-up to final balancing, meets our exacting specifications.
+
+We've got an incredible team working behind the scenes, and as we move forward, we'll be keeping you updated on the milestones as they happen.
+
+Thanks for joining us for this quick look under the hood. Join us next time as we dive deeper into the site construction and the phase-by-phase development of this incredible space.
+
+(Outro Music: Fades out)
+
+Building the Future is a production of our project team. Stay tuned."""
+
 class RecordingStudioAgent(Agent):
     def __init__(self) -> None:
         super().__init__(
@@ -78,7 +101,8 @@ class RecordingStudioAgent(Agent):
                 3. User can see all recordings - use list_recordings()
                 4. User can record text - use record_text(text) with ONLY the exact text to record
                 5. User can play recordings - use play_recording() for latest or play_recording(filename) for specific
-                
+                6. User can play the podcast - use play_podcast() to play the "Building the Future" episode
+
                 IMPORTANT: When recording, pass ONLY the exact text the user wants recorded.
             """,
             stt="assemblyai/universal-streaming",
@@ -193,7 +217,26 @@ class RecordingStudioAgent(Agent):
 
         await self.session.say("Here's the recording", audio=audio_generator())
         return None, f"Played {filename}"
-    
+
+    @function_tool
+    async def play_podcast(self, context: RunContext):
+        """Play the 'Building the Future' podcast episode."""
+        if not PODCAST_PATH.exists():
+            return None, f"Podcast file not found at {PODCAST_PATH}"
+
+        logger.info(f"Playing podcast: {PODCAST_PATH}")
+        # TODO: file an issue with livekit-agents — docs say `text` is optional
+        # when `audio` is provided, but the Python signature requires it. Passing
+        # "" as a workaround so this stays an audio-only playback.
+        await self.session.say(
+            "",
+            audio=audio_frames_from_file(
+                str(PODCAST_PATH), sample_rate=48000, num_channels=1
+            ),
+            add_to_chat_ctx=False,
+        )
+        return None, "Podcast playback complete."
+
     async def tts_node(self, text: AsyncIterable[str], model_settings: ModelSettings):
         async def process_and_record_audio():
             audio_stream = Agent.default.tts_node(self, text, model_settings)
